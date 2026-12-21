@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kerkerzähler</title>
+<meta name="claude:search" content="Zählhilfe für Munchkin-Runden: Figuren auswählen, Namen vergeben, Level und Boni mit Plus und Minus zählen, Gesamtstärke ablesen, mit einem Würfel von 1 bis 6 werfen. Die Fantasyhelden im Tusche-Look jubeln bei jedem neuen Level, ärgern sich über verlorene und bekommen neue Ausrüstung, beim Sieg fliegen Konfetti, Raketen und Monsterteile. Auch: Level Counter, Punktezähler, Spielstand-App.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Grenze:wght@700;800&family=Alegreya+Sans:wght@500;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#d39a3c,#241711);--card:light-dark(#f3e6c6,#3d281d);--ink:light-dark(#2a1710,#fff1d8);--line:light-dark(#21140e,#0e0704);--soft:light-dark(#dfc692,#573b2b);--red:light-dark(#a92a1c,#b93422);--bar:light-dark(#6d2417,#1a0e0a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font:500 17px/1.4 "Alegreya Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,.num,.big{font-family:Grenze,Georgia,serif;font-weight:800;line-height:1.05;margin:0}
+button,input,select{font:inherit;color:inherit;touch-action:manipulation}
+button{cursor:pointer;border:3px solid var(--line);border-radius:8px;min-height:46px;padding:6px 16px;background:var(--card);font-weight:800;-webkit-tap-highlight-color:transparent}
+button:active{transform:translateY(2px)}button:disabled{opacity:.4;cursor:default}
+:focus-visible{outline:3px solid #2f7fd6;outline-offset:2px}
+.big{font-weight:800;background:var(--red);color:#fff;font-size:22px;min-height:58px;padding:8px 26px}
+main{flex:1;width:100%;max-width:1240px;margin:auto;padding:20px 16px 28px}
+.foot{position:sticky;bottom:0;background:var(--bar);color:#fff1d8;border-top:3px solid var(--line);padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px));z-index:2}
+.foot>div{max-width:1208px;margin:auto;display:flex;align-items:center;justify-content:space-between;gap:14px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+#setup h1{font-size:clamp(34px,8vw,52px)}#setup p{margin:8px 0 18px;max-width:56ch}
+#pick{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.hero{background:var(--card);border:3px solid var(--line);border-radius:10px;overflow:hidden;display:flex;flex-direction:column}
+.hero button{all:unset;box-sizing:border-box;width:100%;cursor:pointer;display:block;position:relative;text-align:center}
+.hero button:focus-visible{outline:3px solid #2f7fd6;outline-offset:-4px}
+.hero{padding:7px}.hero svg.f{display:block;width:100%;height:236px;border:2.5px solid var(--line);background:radial-gradient(circle at 50% 42%,#fff5d86b,#0000 62%),repeating-linear-gradient(118deg,#21140e14 0 1.5px,#0000 1.5px 7px),var(--c)}
+.hero b{display:block;padding:2px 4px 8px;font:800 22px/1.1 Grenze,Georgia,serif}
+.hero .ok{position:absolute;bottom:7px;right:7px;width:32px;height:32px;border-radius:50%;border:3px solid var(--line);background:#f3e6c6}
+.hero .ok svg{display:none;width:100%;height:100%}
+.hero.on{box-shadow:0 0 0 4px var(--red)}.hero.on .ok{background:var(--red)}.hero.on .ok svg{display:block}
+.hero input{margin:8px 0 0;width:100%;height:46px;padding:0 10px;border:2px solid var(--line);border-radius:10px;background:var(--soft);font-size:16px}
+.hero input::placeholder{color:var(--ink);opacity:.65}
+.goal{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:20px}
+.goal button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+</style>
+<main id="setup">
+  <h1>Wer geht in den Kerker?</h1>
+  <p>Tippt eure Figuren an und gebt ihnen Namen. Ihr startet in Lumpen, mit jedem Level kommt ein Stück Ausrüstung dazu.</p>
+  <div id="pick"></div>
+  <div class="goal"><span>Gewonnen wird auf Level</span><button id="g10" data-goal="10">10</button><button id="g20" data-goal="20">20</button></div>
+</main>
+<div class="foot" id="setupFoot"><div><span id="count"></span><button class="big" id="start">Tür eintreten</button></div></div>
+
+<style>
+.top{display:flex;align-items:center;gap:10px;margin-bottom:16px}.top h1{font-size:clamp(24px,7vw,34px);flex:1}
+#win{background:var(--red);color:#fff;border:3px solid var(--line);border-radius:16px;padding:12px 16px;margin-top:14px;font:800 22px/1.15 Grenze,Georgia,serif;overflow-wrap:anywhere}
+#board{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:14px}
+.p{background:var(--card);border:3px solid var(--line);border-radius:10px;overflow:hidden}
+.p header{display:flex;align-items:stretch;background:var(--c);color:#2a1710;border-bottom:3px solid var(--line)}
+.art{flex:none;width:146px;height:188px;align-self:end}.art svg{width:100%;height:100%;display:block;overflow:visible}
+.p header{position:relative;overflow:hidden;background:radial-gradient(circle at 73px 84px,#fff5d86b,#0000 130px),repeating-linear-gradient(118deg,#21140e14 0 1.5px,#0000 1.5px 7px),var(--c)}
+.art.joy{animation:joy .42s ease-in-out 4}@keyframes joy{0%,100%{transform:none}25%{transform:translateY(-13px) rotate(-5deg)}50%{transform:translateY(0) scale(1.04,.95)}75%{transform:translateY(-13px) rotate(5deg)}}
+.art.mad{animation:mad .16s linear 9}@keyframes mad{0%,100%{transform:none}25%{transform:translateX(-4px) rotate(-1.5deg)}75%{transform:translateX(4px) rotate(1.5deg)}}
+.who{flex:1;align-self:center;padding:8px 6px}.new{display:block;min-height:40px;font-weight:800;font-size:17px;line-height:1.2}
+#fx{position:fixed;inset:0;z-index:9;pointer-events:none}#sky{width:100%;height:100%;display:block}
+#cheer{position:absolute;left:16px;right:16px;top:34%;margin:auto;width:fit-content;max-width:calc(100% - 32px);background:#a92a1c;color:#fff3cf;border:4px solid #21140e;border-radius:10px;padding:14px 24px;font:800 clamp(32px,10vw,60px)/1 Grenze,Georgia,serif;text-align:center;overflow-wrap:anywhere;transform:rotate(-3deg)}
+.p h2{text-align:center;padding:7px 12px 8px;border-bottom:3px solid var(--line);font-size:25px;overflow-wrap:anywhere}
+.str{flex:none;width:88px;position:relative;background:var(--red);color:#fff;border-left:3px solid var(--line);display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:800;font-size:14px}
+.str .num{font-size:46px}.pop{animation:pop .28s}@keyframes pop{40%{transform:scale(1.28)}}
+.cnt{display:grid;grid-template-columns:1fr 1fr}
+.cnt>div{padding:8px 10px 12px;text-align:center}.cnt>div+div{border-left:3px solid var(--line)}
+.row{display:flex;align-items:center;justify-content:space-between;gap:2px}
+.row .num{font-size:32px;flex:1}
+.row button{width:48px;height:48px;flex:none;padding:0;background:var(--soft);display:grid;place-items:center}
+.row svg{width:22px;height:22px;stroke:currentColor;stroke-width:4;stroke-linecap:round}
+.track{display:flex;gap:3px;padding:0 10px 12px}.track i{flex:1;height:9px;border-radius:4px;background:var(--soft)}.track i.on{background:var(--red)}
+#roll{all:unset;cursor:pointer;display:flex;align-items:center;gap:14px;flex:1;touch-action:manipulation}
+#roll:focus-visible{outline:3px solid #8fc4ff;outline-offset:3px;border-radius:14px}
+#die{width:72px;height:72px;flex:none;display:block}
+.tumble{animation:tum .6s ease-out}@keyframes tum{0%{transform:rotate(0)}30%{transform:translateY(-26px) rotate(200deg)}70%{transform:translateY(-6px) rotate(330deg)}100%{transform:rotate(360deg)}}
+#roll b{font:800 24px/1.1 Grenze,Georgia,serif;display:block}
+#last{font-size:14px}
+dialog{border:3px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);padding:20px;width:min(360px,calc(100vw - 32px))}
+dialog::backdrop{background:#120906b0}dialog h2{font-size:26px;margin-bottom:14px}dialog button{display:block;width:100%;margin-top:10px}
+</style>
+<main id="game" hidden>
+  <div class="top"><h1>Im Kerker</h1><button id="undo">Rückgängig</button><button id="menu">Menü</button></div>
+  <div id="board"></div>
+  <div id="win" role="status" hidden></div>
+</main>
+<div class="foot" id="gameFoot" hidden><div><button id="roll" aria-label="Würfeln"><svg id="die" viewBox="0 0 72 72" aria-hidden="true"></svg><span aria-live="polite"><b id="res">Würfeln</b><span id="last">Zum Werfen antippen</span></span></button></div></div>
+<div id="fx" hidden><canvas id="sky"></canvas><div id="cheer"></div></div>
+<svg id="defs" width="0" height="0" style="position:absolute" aria-hidden="true"></svg>
+<dialog id="dlg"><h2>Menü</h2>
+  <button id="mPick">Figuren und Namen ändern</button>
+  <button id="mReset">Neue Runde, gleiche Figuren</button>
+  <button id="mNew">Ganz neues Spiel</button>
+  <button id="mClose" class="big">Weiterspielen</button></dialog>
+
+<script>
+{
+const $=i=>document.getElementById(i), K='#21140e';
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+/* ---------- Figuren: jede Stufe legt ein Ausrüstungsteil dazu ----------
+   Stimmung e: 0 ruhig, 1 jubelt, 2 ärgert sich. Köpfe sind um (100,62) gezeichnet, das Kinn liegt bei y=95. */
+const stop=(o,c,a)=>`<stop offset="${o}" stop-color="${c}" stop-opacity="${a}"/>`;
+const VOL=stop(0,'#fff4dc',.42)+stop(.36,'#fff4dc',0)+stop(.55,'#1a0806',.06)+stop(1,'#1a0806',.62);
+const MET=stop(0,'#fff',.8)+stop(.16,'#fff',.1)+stop(.34,'#0d0a0a',.34)+stop(.5,'#fff',.42)+stop(.62,'#0d0a0a',.1)+stop(1,'#0d0a0a',.68);
+const DEFS=`<defs><linearGradient id="vol" x1="0" y1="0" x2="1" y2=".7">${VOL}</linearGradient><linearGradient id="volR" x1="1" y1="0" x2="0" y2=".7">${VOL}</linearGradient><linearGradient id="met" x1="0" y1="0" x2="1" y2=".8">${MET}</linearGradient><linearGradient id="metR" x1="1" y1="0" x2="0" y2=".8">${MET}</linearGradient><pattern id="hatch" width="3.4" height="3.4" patternUnits="userSpaceOnUse" patternTransform="rotate(32)"><path d="M0 0V3.4" stroke="#1a0c08" stroke-width="1.5" opacity=".5"/></pattern></defs>`;
+$('defs').innerHTML=DEFS;
+let R='';
+const metal=new Set(['#dba92f','#9fa8a8','#7f766a','#c9952f','#a57a2a','#d3a02f']);
+const P=(d,f,x='')=>`<path d="${d}" fill="${f}" ${x}/>`+(f==='none'||x==='stroke="none"'?'':`<path d="${d}" fill="url(#${metal.has(f)?'met':'vol'}${R})" stroke="none"/>`);
+const S0=(d,f,o)=>`<path d="${d}" fill="${f}" opacity="${o}" stroke="none"/>`;
+const L=(d,w=1.8)=>`<path d="${d}" fill="none" stroke-width="${w}"/>`, HL=(d,w=1.4)=>`<path d="${d}" fill="none" stroke="#fff4dc" stroke-width="${w}" opacity=".5"/>`;
+const H=d=>`<path d="${d}" fill="url(#hatch)" stroke="none"/>`, C=(x,y,r,f)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${f}"/>`;
+const flip=fn=>{R='R';const s=fn();R='';return `<g transform="translate(200 0) scale(-1 1)">${s}</g>`};
+const both=fn=>fn()+flip(fn);
+const limb=(d,w,c)=>`<path d="${d}" fill="none" stroke-width="${w+3.4}"/><path d="${d}" fill="none" stroke="${c}" stroke-width="${w}"/><g fill="none"><path d="${d}" stroke="#1a0806" stroke-width="${w*.42}" opacity=".3" transform="translate(${w*.27} ${w*.2})"/><path d="${d}" stroke="#fff4dc" stroke-width="${w*.2}" opacity=".34" transform="translate(${-w*.24} ${-w*.16})"/></g>`;
+const wood='#74502f', leather='#4e3220', bone='#ddd2b4';
+const skull=(x,y,s,c=bone)=>`<g transform="translate(${x} ${y}) scale(${s})">${P('M-13 0Q-14-17 0-17T13 0Q13 6 8 8v7H-8V8q-5-2-5-8z',c)}${C(-5,-2,3.6,K)}${C(5,-2,3.6,K)}${L('M-3 9v6M3 9v6M0 3v3')}</g>`;
+/* --- Gesicht --- */
+const HEAD='M77 50Q76 29 100 28Q124 29 123 50L122 67Q119 83 108 93Q100 97 92 93Q81 83 78 67z';
+const eye=(x,y,e,c,s)=>{const h=[4.6,6,3.7][e];return `<g transform="translate(${x} ${y}) scale(${s} 1)"><ellipse rx="11" ry="8" fill="#2a0f08" opacity=".3" stroke="none"/><path d="M-7.5 1.4Q-3 ${-h} 2 ${-h}Q6 ${-h+1} 8.5 -1Q2 ${h} -7.5 1.4z" fill="#e8dfca" stroke-width="1"/><circle r="${Math.min(3.2,h-.7)}" cy="-.3" fill="${c}" stroke-width=".8"/><circle r="1.4" cy="-.3" fill="#0b0605" stroke="none"/><circle cx="-1.2" cy="-1.4" r=".8" fill="#fff" stroke="none"/>${L(`M-8 1.6Q-3 ${-h} 2 ${-h}Q6 ${-h+1} 9.5 -1`,2.3)}${L(e===1?'M-7 7Q1 4 9 6M10 2l4 2M10 -1l4 -1':'M-6 5.5Q1 8 8 4',1)}${L(['M-10 -6Q-2 -11 11 -8','M-9 -12Q0 -18 11 -11','M-11 -2Q-3 -7 12 -14'][e],e===2?4.6:3.6)}</g>`};
+const eyes=(e,c='#6b4a22')=>eye(89,58,e,c,-1)+eye(111,58,e,c,1)+(e===2?L('M98 48l1 7M102 48l-1 7M90 40q10 3 20 0',1.4):e?L('M88 38q12-3 24 0',1):'');
+const teeth=(d,n,a,b,y0,y1)=>P(d,'#e6dbbe','stroke-width="1.2"')+L(Array.from({length:n},(_,i)=>`M${a+(b-a)*(i+1)/(n+1)} ${y0}V${y1}`).join(''),.9);
+const mouth=e=>e===1?P('M86 77Q100 81 114 76Q113 91 100 91Q88 91 86 77z','#4a0f0c','stroke-width="1.6"')+teeth('M88 78.5Q100 82 112 77.5L111 82Q100 86 89 82.5z',6,88,112,79,84)+S0('M92 88Q100 84 108 88Q100 92 92 88z','#a34a40',1)
+ :e?teeth('M87 87Q87 78 100 78Q113 78 113 87Q100 84 87 87z',6,87,113,78.5,85.5)+L('M85 89Q84 77 100 76Q116 77 115 89',1.8)
+ :S0('M90 82Q96 79 100 80.5Q104 79 110 82Q100 88 90 82z','#7a2f26',.55)+L('M88 82Q96 81 100 82.5Q105 81.5 113 80')+L('M94 88q6 1.6 12 0',1);
+const face=(e,sk,f)=>eyes(e,f.eye)+(f.nose?P(f.nose,sk):S0('M101 52L108 72Q104 77 100 76z','#2a0f08',.3)+HL('M99 54L98 69')+L('M103 55Q104 64 108 69Q110 75 104 75.5M96 75.5Q90 75 92 69.5',1.5)+L('M96 75.5q4 1.6 8 0',1.4))
+ +L('M88 71Q83 77 84 84M112 71Q117 77 116 84',1.2)+S0('M118 62L122 66Q119 82 109 92Q114 78 118 62zM82 64Q86 74 87 84L79 72z','#2a0f08',.25)+mouth(e);
+const strands=(d,w=1.1)=>L(d,w)+HL(d.replace(/M(\d+)/g,(_,a)=>'M'+(+a+2)),.9);
+const F=[
+ {id:'ritter',n:'Blechtrude',c:'#8fa3a0',skin:'#c99570',cloth:'#6d7a7e',cape:'#7c2219',weapon:'Langschwert',hatN:'Turnierhelm',eye:'#4d7280',sx:.96,
+  back:()=>P('M80 40Q64 74 64 112Q74 118 86 108L88 60zM120 40Q136 74 136 112Q126 118 114 108L112 60z','#8a3a1b')+strands('M74 60Q68 86 70 110M80 60Q74 88 78 110M126 60Q132 86 130 110M120 60Q126 88 122 110'),
+  hat:(l,m)=>l<8?P('M75 52Q71 23 100 22T125 52Q100 43 75 52z',m)+L('M86 32l5 5M90 30l-3 8M112 29v10M80 44Q100 36 120 44',1.4)+H('M108 23Q128 30 125 52L110 47z')
+   :P('M98 22Q90-4 118-8Q144-8 150 20Q132 8 118 13Q108 17 106 24z','#8f2419')+strands('M106 14Q114 2 138 4M110 10Q122 -2 142 8')+P('M73 60Q68 21 100 19T127 60l-1 24-12 5V54H86v35l-12-5z',m)+P('M73 45Q100 33 127 45v8Q100 41 73 53z','#c9952f')+L('M78 64v14M122 64v14',1.2)+C(78,56,1.6,K)+C(122,56,1.6,K)+HL('M82 40Q86 26 98 23'),
+  weap:m=>P('M-5-14L-4.4-78L0-92L4.4-78L5-14z',m)+L('M0-18V-78',1.4)+HL('M-3-20V-76')+P('M-18-17Q0-12 18-17L17-11Q0-7-17-11z','#a57a2a')+P('M-3.4-9h6.8V12h-6.8z',leather)+L('M-3-5l6 3M-3 0l6 3M-3 5l6 3',1)+C(0,16,4.6,'#a57a2a')},
+ {id:'magier',n:'Zauselbart',c:'#8d7c9c',skin:'#c39673',cloth:'#43365f',cape:'#292242',weapon:'Zauberstab',hatN:'Sternenhut',eye:'#4f7f88',robe:1,
+  over:e=>P('M77 64Q84 76 95 77Q100 79 105 77Q116 76 123 64Q132 98 118 128Q110 146 103 164Q94 146 86 130Q68 100 77 64z','#bdb7a8')+strands('M82 78Q82 104 94 136M88 80Q88 110 98 148M95 90Q96 124 102 156M106 90Q106 118 104 146M113 80Q114 106 108 136M119 76Q124 98 114 124',1.2)+(e===1?P('M89 82Q100 86 111 82Q110 95 100 95Q90 95 89 82z','#4a0f0c','stroke-width="1.4"')+teeth('M91 83.5Q100 87 109 83.5V87Q100 90 91 87z',5,91,109,84,88):e?teeth('M89 89Q89 82 100 82Q111 82 111 89Q100 87 89 89z',5,89,111,82.5,88):L('M91 87q9 3 18 0',1.6))+P('M100 77Q88 74 78 86Q92 88 100 81Q108 88 122 86Q112 74 100 77z','#cbc5b5','stroke-width="1.4"'),
+  hat:(l,m)=>l<8?P('M70 47Q80 18 94 8Q120-2 134 18Q118 14 120 30L130 47Q100 37 70 47z','#43365f')+L('M92 14Q104 20 118 16M84 32Q100 26 120 32',1.3)+P('M58 51Q100 32 142 50Q138 58 126 55Q100 45 74 56Q62 59 58 51z','#33294b')+P('M90 22l12-2 1 11-12 2z','#8a7a4a','stroke-width="1.4"')
+   :P('M68 46Q80 0 104-12Q126-20 144 0Q122-2 121 14L133 46Q100 35 68 46z','#43365f')+L('M94-2Q108 6 124 0M84 18Q100 10 121 18M104-12Q112-2 108 14',1.3)+P('M48 52Q100 26 152 50Q148 60 132 56Q100 43 68 58Q52 62 48 52z','#33294b')+P('M71 38Q100 27 130 39l3 8Q100 35 68 47z','#c9952f')+P('M98 6l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z','#dba92f','stroke-width="1.4"')+H('M112-6L133 46L116 41z'),
+  weap:(m,l)=>P('M-3.4 84Q-1 30-4-20Q-2-50-4-66Q0-70 4-66Q3-40 4 0Q2 40 3.4 84z',wood)+L('M-1 60Q1 20-1-10M1-20Q-1-40 1-60',1)+P('M-4-64Q-20-70-15-94Q-10-78 0-72Q10-78 15-94Q20-70 4-64z',wood)+(l>5?`<circle cy="-88" r="24" fill="${l>9?'#f7d568':'#7fd0cc'}" opacity=".25" stroke="none"/>`:'')+P('M0-104l9 14-9 18-9-18z',l>9?'#efca4e':'#4a9a96')+HL('M-3-96L-5-90L0-78')},
+ {id:'zwergin',n:'Hammerhilde',c:'#b08459',skin:'#c28a67',cloth:'#5e3d28',cape:'#4a2f46',weapon:'Kriegshammer',hatN:'Hörnerhelm',eye:'#5f7a4a',sx:1.2,sy:.76,hs:1.16,
+  nose:'M97 56Q88 68 91 74Q100 80 109 74Q112 68 103 56',
+  back:()=>both(()=>P('M80 54Q54 78 60 134Q68 142 74 134Q72 100 88 80z','#8c3a17')+L('M62 84l13 8M59 97l13 7M58 110l14 6M60 122l12 4',1.3)+P('M59 130h15l-1 7H60z','#a57a2a','stroke-width="1.4"')),
+  hat:(l,m)=>l<8?P('M75 52Q72 24 100 23T125 52Q100 44 75 52z',leather)+L('M100 24v21M86 28l-4 19M114 28l4 19',1.4)
+   :both(()=>P('M80 40Q48 42 42 2Q56 24 84 24z',bone)+L('M50 24l7-5M59 33l5-8M69 38l3-9',1.2))+P('M73 54Q70 18 100 17T127 54Q100 43 73 54z',m)+P('M95 17h10v44l-5 8-5-8z','#a57a2a')+L('M76 46Q100 36 124 46',1.3)+H('M110 18Q130 26 127 54L110 48z'),
+  weap:m=>P('M-3.6 46V-60H3.6V46z',wood)+P('M-26-88L22-88L28-82V-60L22-54H-26z',m)+L('M-16-88v34M14-88v34M-8-78l8 7 8-7M-8-64l8-7 8 7',1.4)+HL('M-24-85H20')+P('M-5-93h10v44h-10z','#a57a2a','stroke-width="1.4"')},
+ {id:'elf',n:'Lauschbert',c:'#8d9a68',skin:'#cda682',cloth:'#445632',cape:'#24402c',weapon:'Langbogen',hatN:'Geweihreif',eye:'#4f8a4a',sx:.92,sy:1.03,
+  back:()=>P('M80 38Q62 70 66 122Q78 122 88 108L88 60zM120 38Q138 70 134 122Q122 122 112 108L112 60z','#a78743')+strands('M74 58Q68 90 70 118M80 58Q76 90 78 116M126 58Q132 90 130 118M120 58Q124 90 122 116'),
+  ears:()=>both(()=>P('M79 56Q62 48 48 26Q48 60 79 72z','#cda682')+S0('M76 60Q62 54 54 40Q58 60 76 67z','#5a2214',.4)),
+  hat:(l,m)=>P('M76 58Q69 24 102 23Q131 25 124 58Q118 40 106 33Q92 40 80 44Q77 50 76 58z','#b5944b')+strands('M104 25Q88 30 80 44M108 26Q120 34 123 50M98 24Q82 30 77 46')
+   +(l<8?'':both(()=>P('M82 32Q64 26 60 0Q67 10 74 13Q70 0 76-14Q80 12 93 26z','#836542')+L('M66 14l6 6M76 2l1 12',1.1))+P('M75 43Q100 29 125 43l-1 7Q100 37 76 50z',m)+P('M100 32l5 7-5 7-5-7z','#3f7d62','stroke-width="1.4"')),
+  weap:(m,l)=>L('M-6-74L-6 70',1)+limb('M-6-74Q6-68 8-44Q18-20 0 0Q18 20 8 42Q6 64-6 70',4.4,l>9?m:wood)+P('M-3-9h7v18h-7z',leather)},
+ {id:'diebin',n:'Flinkefinger',c:'#927070',skin:'#94623f',cloth:'#34323a',cape:'#1f1d25',weapon:'Krummdolch',hatN:'Schattenkapuze',eye:'#b98a2f',sx:.92,
+  mask:()=>S0('M77 48Q100 43 123 48L122 66Q112 70 101 63Q90 70 78 66z','#171216',.92),
+  back:()=>P('M80 42Q64 70 72 108L90 96zM120 42Q136 70 128 108L110 96z','#1d1210')+strands('M76 64Q72 86 76 102M124 64Q128 86 124 102'),
+  hat:(l,m)=>l<8?P('M75 52Q70 24 100 23T125 52Q100 38 75 52z','#6a221b')+P('M123 44q18 4 24 20-14-6-22-8z','#6a221b')+L('M82 36q16-8 36 0M88 28q12-5 24 0',1.2)
+   :P('M100 8Q60 18 63 70Q63 100 80 108Q70 72 79 48Q100 32 121 48Q130 72 120 108Q137 100 137 70Q140 18 100 8z','#2a2831')+H('M104 10Q140 18 137 70Q137 100 120 108Q130 72 121 48Q113 40 104 38z')+L('M70 50Q76 28 100 22M130 50Q124 28 100 22',1.2)+P('M94 24l6-7 6 7-6 9z',m,'stroke-width="1.4"'),
+  weap:m=>P('M-5-12Q-14-42 10-68Q9-36 5-12z',m)+L('M0-16Q-4-36 5-54',1.2)+P('M-12-14h24v5h-24z','#a57a2a')+P('M-3.4-8h6.8V12h-6.8z','#6a221b')+C(0,14,3.6,'#a57a2a')},
+ {id:'goblin',n:'Grünold',c:'#a89a58',skin:'#65773a',cloth:'#59341f',cape:'#5a211a',weapon:'Nagelkeule',hatN:'Schädelhelm',eye:'#d8a52c',sx:1.02,sy:.8,hs:1.22,
+  nose:'M98 54Q80 76 88 82Q104 84 110 68Q106 58 103 54',
+  ears:()=>both(()=>P('M79 52Q48 34 20 40Q36 68 79 74z','#65773a')+S0('M74 58Q50 44 32 45Q48 64 74 68z','#3a1a10',.4)+L('M40 48Q56 50 70 62M48 58l12 3',1.1)),
+  over:e=>both(()=>P(e?'M86 90l3.5-11 4.5 11z':'M88 84l3.5-10 4 10z',bone,'stroke-width="1.2"'))+C(84,74,1.8,'#4a5a25')+C(118,70,1.5,'#4a5a25')+C(94,44,1.3,'#4a5a25'),
+  hat:(l,m)=>l<8?P('M88 33Q84 10 96 2Q96 14 102 16Q106 4 116 4Q108 16 113 33z','#1d1411')+P('M84 29l32-3 1 7-32 3z',bone)
+   :both(()=>P('M76 32Q56 26 50 4Q66 14 84 18z',m))+P('M74 50Q67 12 100 10T127 50L119 45L116 54L109 44L101 53L93 44L85 54L81 46z',bone)+P('M81 34Q84 25 94 28Q97 36 91 40Q83 41 81 34z',K)+P('M119 34Q116 25 106 28Q103 36 109 40Q117 41 119 34z',K)+L('M100 36l-3 6h6zM118 16l-5 8 4 5M84 18l4 5',1.3),
+  weap:m=>P('M-4 20L-12-62Q0-80 12-62L4 20z',wood)+L('M-4-50Q-1-30-2 0M4-60Q3-40 3-10',1)+P('M-11-54l-13-5 12-7zM11-54l13-5-12-7zM-9-34l-12-3 10-7zM9-34l12-3-10-7zM-4-72l4-14 5 14z',m,'stroke-width="1.4"')+P('M-10-46Q0-42 10-46V-40Q0-36-9-40z',m)},
+ {id:'skelett',n:'Klapperkarl',c:'#7a8f86',skin:bone,cloth:'#3f2842',cape:'#311c36',weapon:'Sense',hatN:'Königskrone',thin:1,
+  head:e=>P('M75 52Q74 27 100 27T125 52Q126 66 117 70L114 79H86L83 70Q74 66 75 52z',bone)+H('M112 29Q128 38 125 52Q126 66 117 70L114 79H106Q118 56 112 29z')
+   +P(e===2?'M79 51L97 58Q97 67 88 68Q79 66 79 51z':'M80 57Q81 47 90 49Q98 53 95 63Q87 68 80 57z','#120a08')+P(e===2?'M121 51L103 58Q103 67 112 68Q121 66 121 51z':'M120 57Q119 47 110 49Q102 53 105 63Q113 68 120 57z','#120a08')
+   +(e?`<circle cx="89" cy="59" r="6" fill="#ff5a2a" opacity=".35" stroke="none"/><circle cx="111" cy="59" r="6" fill="#ff5a2a" opacity=".35" stroke="none"/>`:'')+C(89,59,e?2.6:1.6,'#e8582c')+C(111,59,e?2.6:1.6,'#e8582c')+P('M100 62l-4 9 4-2 4 2z','#120a08')
+   +(e===1?P('M86 80H114V88H86z','#120a08')+teeth('M85 87Q100 92 115 87L111 101Q100 106 89 101z',5,85,115,89,96):teeth('M86 79H114L111 93Q100 98 89 93z',6,86,114,76,90)+L('M87 83.5H113',1.2))+L('M85 32l6 8-4 5 5 5M80 66q4 4 8 4M120 66q-4 4-8 4',1.1),
+  hat:(l,m)=>l<8?P('M81 33L77 17l12 7 6-14 9 13 13-9-1 20Q100 27 81 33z','#7f766a')
+   :P('M75 38L65 2l19 14L98-10l16 25 21-15-9 38Q100 28 75 38z','#d3a02f')+P('M75 38Q100 28 126 38v8Q100 36 75 46z','#7c2219')+L('M78 42Q100 32 123 42',1)+C(98,15,4.2,'#8f2419')+C(82,24,2.8,'#3f7d62')+C(116,24,2.8,'#3f7d62'),
+  weap:m=>P('M-3.4 84L-2.6-80H3.4L3.4 84z',wood)+L('M0 70V-60',.9)+P('M5-84Q-36-94-50-48Q-28-72 5-65z',m)+HL('M-2-80Q-28-84-42-60')+P('M-5-86h10v24h-10z',leather)},
+ {id:'huhn',n:'Ritter Gacker',c:'#a8675a',skin:'#c9bfa6',cloth:'#6f6049',cape:'#324058',weapon:'Streitaxt',hatN:'Kampfhelm',eye:'#d9861f',
+  tail:()=>P('M118 158Q150 168 170 120Q176 140 168 156Q184 150 190 142Q180 196 122 184z','#4a251b')+strands('M130 172Q158 168 172 146M130 178Q164 178 184 156',1.2),
+  head:e=>P('M76 58Q72 28 100 27T124 58L134 108L122 102L113 114L100 105L87 114L78 102L66 108z','#cfc6b0')+H('M112 29Q126 38 124 58L134 108L122 102L113 114Q120 60 112 29z')+strands('M78 74l5 9M88 82l4 9M104 88l4 9M114 78l5 9M76 90l5 9M92 97l4 7M118 92l4 8M84 40l4 6M112 38l4 6',1.2)
+   +P(e===1?'M96 82q-9 18 3 23 11-3 6-21z':'M95 78q-9 18 3 23 11-3 7-21z','#8f2419')+eye(87,55,e,'#d9861f',-1)+eye(113,55,e,'#d9861f',1)+(e===1?P('M88 63Q100 54 112 63L103 73L80 72z','#c08a30')+P('M88 75L104 74Q102 87 88 90z','#a06d20'):P('M88 63Q100 55 112 63Q104 72 96 75Q86 80 78 88Q78 72 88 63z','#c08a30')+L('M84 77Q96 74 108 67',1.4)+HL('M90 64Q86 70 83 77'))+C(97,64,1.2,K)+C(103,64,1.2,K)+L('M117 40l5 26',1.6),
+  hat:(l,m)=>P('M86 31Q76 12 90 11Q92-3 102 6Q114-2 117 13Q127 17 114 32z','#8f2419')+(l<8?'':P('M73 54Q68 21 100 21T127 54Q114 43 100 47Q86 43 73 54z',m)+P('M95 21h10l-1 26-4 7-4-7z','#a57a2a')+H('M112 23Q130 31 127 54L112 46z')+HL('M80 42Q84 28 94 24')),
+  weap:m=>P('M-3.6 50V-80H3.6V50z',wood)+P('M4-78Q-28-96-36-58Q-30-26 4-44z',m)+P('M4-70l20 8-20 8z',m)+L('M-26-78Q-32-58-24-42',1.3)+P('M-6-74h12v26h-12z',leather)},
+ {id:'ork',n:'Murks',c:'#9b8a62',skin:'#5f6d42',cloth:'#4a3222',cape:'#4a2a1a',weapon:'Hackbeil',hatN:'Stachelhelm',eye:'#b8432a',bare:1,sx:1.14,sy:.98,
+  nose:'M96 60Q88 72 93 76Q100 79 107 76Q112 72 104 60',
+  ears:()=>both(()=>P('M79 54Q66 48 56 44Q60 66 79 72z','#5f6d42')+C(63,60,3,'#a57a2a')),
+  over:e=>both(()=>P(e?'M83 92Q82 78 87 70Q92 82 92 92z':'M85 88Q83 74 87 67Q93 78 93 88z',bone,'stroke-width="1.4"'))+L('M80 44l12 14M86 42l4 6',1.3),
+  hat:(l,m)=>l<8?P('M92 30Q88 14 96 10Q88-6 104-14Q100-2 108 8Q112 18 108 30z','#1a1210')+P('M92 16h16v7H92z','#a57a2a','stroke-width="1.4"')
+   :P('M95 22L100-16L105 22z',m)+both(()=>P('M76 34L54 14L86 22z',m))+P('M73 52Q70 18 100 17T127 52L112 48L100 60L88 48z',m)+L('M100 18V56M78 42Q100 32 122 42',1.3)+H('M110 18Q130 26 127 52L112 48z'),
+  weap:m=>P('M-4 18V-20H4V18z',wood)+P('M-5-18L-28-26Q-32-60-22-86L8-80L6-18z',m)+C(-14,-74,3.6,K)+L('M-24-30Q-27-58-19-80M4-60l-8 4M5-44l-7 3',1.3)},
+ {id:'vampirin',n:'Gräfin Bleich',c:'#80646e',skin:'#c4b8ae',cloth:'#30101c',cape:'#4b0d15',weapon:'Rapier',hatN:'Bluttiara',eye:'#b0201c',robe:1,sx:.92,sy:1.03,
+  back:()=>both(()=>P('M96 106L58 104Q46 66 52 38Q62 66 82 86z','#4b0d15'))+P('M78 40Q60 80 66 136Q82 134 90 108zM122 40Q140 80 134 136Q118 134 110 108z','#15101a')+strands('M74 64Q68 100 72 130M126 64Q132 100 128 130'),
+  over:e=>both(()=>P(e?'M91 80l1.8 8 2.4-7.4z':'M92 82.5l1.6 6 2-6z','#f4eee0','stroke-width=".9"')),
+  hat:(l,m)=>P('M76 62Q68 23 100 21Q132 23 124 62Q122 42 112 36Q104 34 100 46Q96 34 88 36Q78 42 76 62z','#15101a')+strands('M98 23Q84 28 78 46M102 23Q116 28 122 46')+(l<8?'':P('M78 36L76 18L86 26L92 10L100 22L108 10L114 26L124 18L122 36Q100 24 78 36z',m,'stroke-width="1.4"')+P('M100 24l4 6-4 7-4-7z','#8f1a17','stroke-width="1.2"')),
+  weap:m=>P('M-2.2-14L0-96L2.2-14z',m)+P('M-14-12Q-14-22 0-20Q14-22 14-12Q12 4 4 10Q8-6 0-10Q-8-10-14-12z','#a57a2a')+P('M-2.8-8h5.6V13h-5.6z','#15101a')+C(0,16,3.8,'#a57a2a')},
+ {id:'pirat',n:'Käptn Klabauter',c:'#6f8a95',skin:'#a8734c',cloth:'#6a1f1a',cape:'#1f2f45',weapon:'Entersäbel',hatN:'Dreispitz',eye:'#4d7280',
+  back:()=>P('M80 42Q66 70 70 104L90 96zM120 42Q134 70 130 104L110 96z','#1b1310'),
+  over:e=>P('M78 66Q84 76 92 76Q100 73 108 76Q116 76 122 66Q124 88 114 102L108 98L104 114L98 100L92 110L89 98Q76 88 78 66z','#1b1310')+strands('M84 80q2 10 6 16M94 92q0 8 2 12M106 92q2 6 0 12M116 80q0 8-4 16',1.1)+`<g transform="translate(0 3)">${mouth(e)}</g>`+S0('M110 46L124 50L122 68Q112 70 104 62Q103 50 110 46z','#0f0b0a',1)+L('M78 42L106 52M118 50L124 46',2)+C(76,72,3.4,'#a57a2a'),
+  hat:(l,m)=>l<8?P('M75 50Q70 23 100 22T125 50Q100 38 75 50z','#7c2219')+P('M77 46q-16 4-20 20 12-8 21-10z','#7c2219')+C(90,32,1.6,'#e0d6bc')+C(104,28,1.6,'#e0d6bc')+C(112,37,1.6,'#e0d6bc')
+   :P('M78 34Q80 6 100 6T122 34z','#1c1a20')+P('M46 30Q74 30 100 10Q126 30 154 30Q140 54 100 46Q60 54 46 30z','#26232b')+L('M52 33Q78 36 100 18Q122 36 148 33',2)+`<path d="M52 33Q78 36 100 18Q122 36 148 33" fill="none" stroke="${m}" stroke-width="1.6"/>`+skull(100,36,.6),
+  weap:m=>P('M-5-14Q-4-50-20-84Q10-66 6-14z',m)+L('M1-18Q0-48-10-70',1.2)+HL('M3-20Q3-48-8-68')+P('M-14-14Q0-22 12-12Q14 6 4 12Q8-4 0-8Q-8-8-14-14z','#a57a2a')+P('M-3-8h6V12h-6z',leather)},
+ {id:'hexe',n:'Warzelfriede',c:'#7f8a5c',skin:'#94996a',cloth:'#2b2a33',cape:'#3a2247',weapon:'Hexenbesen',hatN:'Hexenhut',eye:'#a8b52a',robe:1,sx:.94,sy:.95,
+  nose:'M97 54Q88 70 84 82Q92 85 98 77Q106 79 109 72Q105 62 103 54',
+  back:()=>P('M80 42Q58 74 58 126L68 116L74 130L88 104zM120 42Q142 74 142 126L132 116L126 130L112 104z','#77746c')+strands('M74 60Q64 90 64 116M80 62Q74 94 76 120M126 60Q136 90 136 116M120 62Q126 94 124 120'),
+  over:()=>C(92,75,2.4,'#6d5a34')+C(113,84,1.9,'#6d5a34')+L('M92 73l-2-4M94 73l1-4',.8)+L('M84 88l-3 2M100 92v3M90 40q10 3 20 0M88 36q12 3 24 0',1),
+  hat:(l,m)=>l<8?P('M74 60Q68 23 100 22T126 60Q118 40 100 38T74 60z','#5a2c4c')+L('M80 44Q100 28 120 44',1.2)
+   :P('M70 44Q82 14 88-6Q92-20 116-22Q104-12 110 0L132 44Q100 32 70 44z','#1d1b23')+L('M88-2Q98 4 109 0M80 20Q98 14 118 18',1.3)+P('M44 54Q100 22 156 48Q146 60 130 54Q100 42 70 56Q52 64 44 54z','#24222b')+P('M73 34Q100 24 127 34l5 9Q100 32 70 44z','#5a2c4c')+P('M92 25h15v13H92zM96 29v5h7v-5z',m,'fill-rule="evenodd" stroke-width="1.4"'),
+  weap:m=>P('M-3 80Q0 20-3-44H3Q4 20 3 80z',wood)+P('M-4-44Q-18-60-15-100L-8-92L-3-104L3-93L10-102L14-92Q16-60 4-44z','#96753a')+strands('M-3-48Q-12-66-11-88M0-48V-94M3-48Q11-66 9-90M-1-50Q-6-70-5-92',1)+P('M-7-54h14v8h-14z',m,'stroke-width="1.4"')},
+ {id:'moench',n:'Bruder Humpen',c:'#a68b62',skin:'#c9936e',cloth:'#5a4029',cape:'#6e5a34',weapon:'Morgenstern',hatN:'Heiligenschein',eye:'#5b7484',robe:1,sx:1.16,sy:.94,
+  nose:'M97 56Q87 68 90 75Q100 81 110 75Q113 68 103 56',
+  back:()=>P('M76 88Q58 92 60 112Q100 128 140 112Q142 92 124 88z','#4a3421')+both(()=>P('M80 50Q70 54 73 66Q76 74 81 70z','#c9936e')),
+  over:e=>`<circle cx="100" cy="72" r="9" fill="#b5281c" opacity=".35" stroke="none"/><circle cx="84" cy="74" r="7" fill="#b5281c" opacity=".22" stroke="none"/><circle cx="117" cy="74" r="7" fill="#b5281c" opacity=".22" stroke="none"/>`+L('M86 92Q100 106 116 91',1.3),
+  hat:(l,m)=>both(()=>P('M78 60Q70 40 82 32Q92 30 96 36Q84 42 82 58z','#5a3b20')+strands('M78 48q4-10 14-14M80 54q2-12 10-18',1))+HL('M94 31Q100 29 106 31',2.4)+(l<8?'':`<ellipse cx="100" cy="6" rx="32" ry="9" fill="none" stroke-width="8"/><ellipse cx="100" cy="6" rx="32" ry="9" fill="none" stroke="${l>9?'#f7d568':'#dba92f'}" stroke-width="4.6"/><ellipse cx="99" cy="5" rx="32" ry="9" fill="none" stroke="#fff6d8" stroke-width="1.4"/><ellipse cx="100" cy="6" rx="42" ry="16" fill="#f7d568" opacity=".2" stroke="none"/>`),
+  weap:m=>P('M-3.4 30V-52H3.4V30z',wood)+P('M0-92l5 8 10-3-2 10 9 5-9 6 2 10-10-3-5 8-5-8-10 3 2-10-9-6 9-5-2-10 10 3z',m)+C(0,-72,8.5,m)+S0('M0-63.5A8.5 8.5 0 0 0 8.5-72Q4-66 0-63.5z','#000',.4)+P('M-5-56h10v7h-10z','#a57a2a')},
+ {id:'echse',n:'Zischgar',c:'#8fa07a',skin:'#4f6f55',cloth:'#5a4a2c',cape:'#5c3a18',weapon:'Dreizack',hatN:'Knochenkamm',eye:'#e0b22c',bare:1,scales:1,
+  tail:()=>P('M112 158Q160 184 176 228Q184 256 160 268Q172 236 146 214Q126 200 108 190z','#4f6f55')+L('M132 180l-6 12M148 194l-9 10M160 212l-12 6M168 232l-13 2',1.2)+H('M146 190Q184 230 160 268Q172 236 140 206z'),
+  head:e=>P('M76 52Q78 28 100 27T124 52Q130 62 122 74Q118 96 100 99Q82 96 78 74Q70 62 76 52z','#4f6f55')+H('M112 29Q124 38 124 52Q130 62 122 74Q118 96 104 98Q120 66 112 29z')+S0('M82 72Q100 60 118 72Q116 92 100 95Q84 92 82 72z','#a9b385',.45)
+   +eye(86,53,e,'#e0b22c',-1)+eye(114,53,e,'#e0b22c',1)+L('M86 50v6M114 50v6',1.4)+C(95,69,1.6,K)+C(105,69,1.6,K)
+   +(e===1?P('M80 77Q100 84 120 77Q117 95 100 96Q83 95 80 77z','#4a0f0c','stroke-width="1.5"')+P('M83 78l3 6 3-5 3 6 4-5 4 6 4-6 4 5 3-6 3 5 3-6z',bone,'stroke-width=".9"')+L('M100 90Q98 104 94 110M99 102Q102 108 105 109',2.2):e?teeth('M80 88Q82 77 100 78Q118 77 120 88Q100 85 80 88z',9,80,120,78,86):L('M78 80Q90 85 100 83Q110 85 122 80',1.8)+P('M86 82l2 6 3-5zM114 82l-2 6-3-5z',bone,'stroke-width=".9"'))
+   +L('M90 36q3 3 6 0M98 40q3 3 6 0M104 35q3 3 6 0M92 44q3 3 6 0M80 64q3 3 5 0M116 64q3 3 5 0M96 32q3 2 6 0',1),
+  hat:(l,m)=>P('M94 30L90 10L98 18L101-2L106 18L114 12L108 30z','#8a4a22')+(l<8?'':both(()=>P('M82 34Q62 24 56-4Q74 10 92 24z',bone)+P('M78 48Q60 46 48 30Q66 34 82 38z',bone))+P('M77 44Q100 26 123 44L118 49Q100 36 82 49z',m)),
+  weap:m=>P('M-3 84V-60H3V84z',wood)+P('M-3-58Q-18-60-18-78L-22-76L-17-98L-10-78L-13-79Q-12-68-3-68V-88L-7-86L0-108L7-86L3-88V-68Q12-68 13-79L10-78L17-98L22-76L18-78Q18-60 3-58z',m)+P('M-5-62h10v10h-10z',leather)},
+ {id:'mino',n:'Stierbert',c:'#a17455',skin:'#6b452c',cloth:'#3f2a1c',cape:'#5a1f17',weapon:'Doppelaxt',hatN:'Stirnpanzer',eye:'#c9682a',bare:1,sx:1.14,sy:1.02,
+  tail:()=>limb('M116 170Q158 178 160 226',4,'#6b452c')+P('M154 222Q148 244 160 254Q172 242 166 222z','#22140d'),
+  head:e=>both(()=>P('M82 40Q48 46 40 8Q58 28 86 26z',bone)+L('M49 28l8-6M59 36l6-9M70 39l3-10',1.2)+P('M79 50Q58 46 48 58Q62 70 80 64z','#6b452c')+S0('M76 55Q62 52 55 58Q64 65 76 61z','#2a0f08',.45))+P('M78 48Q78 24 100 24T122 48L119 72Q124 86 114 96Q100 104 86 96Q76 86 81 72z','#6b452c')+H('M112 26Q122 34 122 48L119 72Q124 86 114 96Q108 100 103 100Q120 64 112 26z')
+   +P('M82 78Q100 68 118 78Q122 92 112 98Q100 103 88 98Q78 92 82 78z','#8a6650')+eye(88,56,e,'#c9682a',-1)+eye(112,56,e,'#c9682a',1)+P('M89 82Q92 77 96 81Q95 86 90 86zM111 82Q108 77 104 81Q105 86 110 86z','#1a0c08','stroke-width="1"')
+   +(e===1?P('M88 91Q100 95 112 91Q110 102 100 102T88 91z','#4a0f0c','stroke-width="1.4"')+teeth('M90 92Q100 95 110 92V95Q100 98 90 95z',5,90,110,93,96):e?teeth('M87 97Q88 90 100 90T113 97Q100 95 87 97z',6,87,113,90.5,96):L('M88 94Q100 97 112 94',1.6))
+   +`<path d="M94 87Q92 99 100 100T106 87" fill="none" stroke-width="4.4"/><path d="M94 87Q92 99 100 100T106 87" fill="none" stroke="#dba92f" stroke-width="2.4"/>`,
+  hat:(l,m)=>P('M84 34Q80 18 92 20Q96 8 104 18Q116 12 116 28Q118 36 108 44L104 38L99 48L94 38L89 44z','#22140d')+strands('M92 24l-2 14M100 20v20M108 22l2 14',1)+(l<8?'':P('M80 40Q82 18 100 17T120 40L112 44L107 70L100 76L93 70L88 44z',m)+L('M100 20V70',1.3)+P('M100 34l5 7-5 8-5-8z','#8f2419','stroke-width="1.2"')),
+  weap:m=>P('M-3.6 56V-86H3.6V56z',wood)+P('M-3-82Q-28-98-34-62Q-28-28-3-46z',m)+P('M3-82Q28-98 34-62Q28-28 3-46z',m)+L('M-25-80Q-30-62-23-46M25-80Q30-62 23-46',1.3)+P('M-6-76h12v24h-12z',leather)},
+ {id:'barbarin',n:'Wuchtrun',c:'#94a0a8',skin:'#b98560',cloth:'#5c4632',cape:'#6b5a48',weapon:'Zweihänder',hatN:'Wolfshaube',eye:'#5d8aa0',fur:1,sx:1.04,sy:1.02,
+  back:()=>P('M82 36Q54 62 56 118L68 108L72 126L84 112L90 100zM118 36Q146 62 144 118L132 108L128 126L116 112L110 100z','#a98a55')+strands('M72 60Q62 86 64 110M80 58Q70 90 74 118M128 60Q138 86 136 110M120 58Q130 90 126 118'),
+  over:()=>S0('M78 62L96 66L95 70L79 67zM80 70L94 73L93 76L82 74z','#2b4c66',.85)+S0('M122 62L104 66L105 70L121 67zM120 70L106 73L107 76L118 74z','#2b4c66',.85)+L('M114 44l5 12',1.3),
+  hat:(l,m)=>P('M76 60Q66 22 100 20Q134 22 124 60Q122 44 112 36Q100 32 88 38Q78 46 76 60z','#a98a55')+strands('M98 22Q82 28 77 48M104 22Q118 28 123 48M90 26Q80 34 77 52')+(l<8?L('M77 44Q100 32 123 44',3)
+   :both(()=>P('M80 24L72-8L94 10z','#59534c')+S0('M82 18L77 2L89 11z','#2a1712',.6))+P('M66 74Q62 22 86 10L100 4L114 10Q138 22 134 74L125 62Q126 42 112 40L104 50L100 44L96 50L88 40Q74 42 75 62z','#6b645b')+strands('M72 56Q72 34 84 20M128 56Q128 34 116 20M92 12l3 14M108 12l-3 14',1.2)+P('M95 26Q100 22 105 26L103 34L100 37L97 34z','#1a1210')+both(()=>C(88,24,2.6,'#dba92f')+P('M90 40l2 9 4-8z',bone,'stroke-width="1"'))+P('M100 6l3 6-3 5-3-5z',m,'stroke-width="1"')),
+  weap:m=>P('M-6.5-18L-6-88L0-104L6-88L6.5-18z',m)+L('M0-22V-86',1.6)+HL('M-4-24V-84')+P('M-22-22L0-17L22-22L20-14L0-10L-20-14z',m)+P('M-3.4-11h6.8V24h-6.8z',leather)+L('M-3-6l6 3M-3 1l6 3M-3 8l6 3M-3 15l6 3',1)+C(0,28,4.6,m)}
+];
+const gear=(f,l)=>l>10?'Drachenfeuer':['','','Gürtel mit Beutel',f.weapon,'Schwere Stiefel','Schulterpanzer','Umhang','Brustpanzer',f.hatN,'Monsterschild','Legendäres Gold'][l];
+const art=(f,l,e)=>{
+  const g=l>9, m=g?'#dba92f':l>4?'#9fa8a8':'#7f766a', sk=f.skin, thin=f.thin, pants=f.scales||f.id==='mino'?sk:'#453a31';
+  const hl=e===1?[30,94]:[44,162], el=e===1?[42,124]:[51,130], hr=e===1?[168,62]:e?[160,98]:[156,162], er=e===1?[158,100]:e?[154,128]:[149,130];
+  let s='';
+  if(g)s+=`<g stroke="none" fill="#ffe08a" opacity=".5">`+Array.from({length:18},(_,i)=>`<path d="M100 130L95-90H105z" transform="rotate(${i*20} 100 130)"/>`).join('')+'</g>';
+  for(let i=0;i<l-10;i++){const a=(180+(i+.5)*18)*Math.PI/180;s+=`<g transform="translate(${100+108*Math.cos(a)} ${130+138*Math.sin(a)}) scale(1.2)">${P('M0 12Q-13 6-7-6Q-4-2-3-4Q-4-14 3-19Q3-10 8-5Q13 7 0 12z','#c9401f')}${P('M0 9Q-5 4 0-4Q6 5 0 9z','#f7d568','stroke="none"')}</g>`}
+  s+=`<ellipse cx="104" cy="284" rx="70" ry="8" fill="#000" opacity=".22" stroke="none"/><ellipse cx="102" cy="284" rx="48" ry="5" fill="#000" opacity=".3" stroke="none"/><g transform="translate(100 284) scale(${f.sx||1} ${f.sy||1}) translate(-100 -284)">`;
+  if(l>5)s+=P('M66 88Q38 160 28 266L46 258L62 272L82 260L100 272L118 260L138 272L154 258L172 266Q162 160 134 88z',f.cape)+S0('M60 120Q46 190 46 258L62 272Q54 200 72 130zM140 120Q154 190 154 258L138 272Q146 200 128 130zM132 90L134 88Q162 160 172 266L162 262Q154 170 132 90z','#000',.3)+L('M54 150Q42 210 38 260M146 150Q158 210 162 260M70 180Q64 230 72 264',1.2);
+  if(f.tail)s+=f.tail();
+  const leg=()=>thin?limb('M88 162L84 212',6,bone)+limb('M84 214L81 264',5,bone)+C(84,212,5.5,bone):P('M75 154L101 154Q102 186 97 206Q100 232 92 266H75Q69 234 74 208Q69 182 75 154z',pants)+S0('M94 156L101 154Q102 186 97 206Q100 232 92 266H86Q94 230 90 206Q96 184 94 156z','#1a0806',.3)+L('M77 204q8 5 17 1M79 211q7 3 13 0M80 178q6 4 14 3',1.2);
+  s+=both(leg);
+  s+=both(()=>l>3?P('M73 214Q86 220 99 214L95 248L94 268Q98 278 93 285H56Q55 275 72 267L75 246z',leather)+L('M57 281H93M74 240q9 5 21 0M74 252q9 5 20 0M70 268q8 2 14 8',1.3)+HL('M78 222L79 260')+P('M70 207Q86 214 102 207L100 221Q86 227 71 221z','#6b4a30')+(l>6?P('M76 222Q86 215 97 222L94 250Q86 260 78 250z',m)+L('M86 220V254',1.2)+P('M76 198Q86 192 97 198L96 212Q86 220 77 212z',m):P('M73 232h24v5H73z','#6b4a30','stroke-width="1.2"'))
+    :P(f.scales?'M75 262H92L94 274L98 284L88 281L82 286L76 281L66 285L60 282Q64 272 75 262z':'M76 260H92L93 270Q96 279 90 284H60Q59 277 74 269z',sk)+L('M66 279v4M71 278v5M77 279v5',1.1));
+  const bare=f.bare&&l<7;
+  if(thin&&l<7)s+=P('M96 74h8v80h-8z',bone)+L('M96 84h8M96 94h8M96 142h8M96 134h8',1.1)+[90,102,114,126].map((y,i)=>limb(`M${69+i*3} ${y+7}Q${74+i*2} ${y-3} 100 ${y}Q${126-i*2} ${y-3} ${131-i*3} ${y+7}`,4.4,bone)).join('')+P('M97 86h6v36h-6z',bone)+P('M76 146Q100 154 124 146L118 170Q100 158 82 170z',bone)+P('M74 158L126 158L124 190L114 180L104 194L94 181L84 192L76 184z','#54392c')+L('M88 162l-2 18M110 162l3 16',1.1);
+  else{
+    const hem=f.robe?'L142 262L128 256L116 268L100 258L84 268L72 256L58 262':l<4?'L131 186L120 180L112 194L100 184L88 196L80 182L69 188':'L130 186Q100 198 70 186';
+    s+=P('M90 60L88 86Q100 94 112 86L110 60z',sk)+S0('M90 66Q100 80 110 66L112 86Q100 92 92 84z','#1a0806',.35);
+    if(bare){s+=P('M66 88Q84 80 100 84Q116 80 134 88Q138 112 126 136L128 160H72L74 136Q62 112 66 88z',sk)+S0('M122 84L134 88Q138 112 126 136L128 160H114Q126 120 122 84z','#1a0806',.32)
+      +L('M100 90V152M74 112Q88 122 99 113M126 112Q112 122 101 113M80 128Q88 126 98 128M120 128Q112 126 102 128M82 140Q90 138 98 140M118 140Q110 138 102 140M74 92Q84 90 94 94M126 92Q116 90 106 94',1.3)+HL('M76 96Q84 92 92 98M84 124H94M85 135H95')
+      +(f.scales?L('M78 100q3 3 6 0M88 103q3 3 6 0M106 103q3 3 6 0M116 100q3 3 6 0M80 120q3 3 5 0M116 120q3 3 5 0M82 150q3 3 6 0M112 150q3 3 6 0',1):'')
+      +P('M70 150Q100 158 130 150L134 196L120 188L110 202L100 190L90 202L80 188L66 196z',f.cloth)+strands('M80 162l-2 20M92 164v28M108 164v28M120 162l3 20',1.2)}
+    else s+=P(`M66 88Q82 80 92 80Q100 92 108 80Q118 80 134 88L127 138${hem}L73 138z`,f.cloth)+S0(`M122 82L134 88L127 138${f.robe?'L142 262L128 256L116 268Q126 190 112 140':'L131 186L118 184Q122 160 114 140'}Q126 112 122 82z`,'#0d0504',.36)+H('M124 84L134 88L127 138L122 142z')
+      +L(f.robe?'M82 170Q76 220 74 254M96 172Q94 220 92 260M110 172Q114 220 116 262M124 170Q130 214 130 254':'M84 164L80 186M100 166V188M116 164L121 184',1.3)+L('M78 100Q84 116 80 134M122 104Q116 118 120 134M92 81Q96 104 100 106Q104 104 108 81M86 122Q98 128 112 121',1.2)+HL('M74 96Q79 114 78 134');
+    if(l<7&&!bare)s+=P('M80 110l12-2 1 12-12 2z','#8d784f','stroke-width="1.2"')+L('M78 113h4M91 111h4M84 106v4M88 118v5',1)+L('M100 96l6 4M106 96l-6 6M100 104l5 3',1);
+    if(f.fur&&l<7)s+=P('M62 92Q80 76 100 88Q120 76 138 92L131 98L128 108L121 100L114 112L107 102L100 114L93 102L86 112L79 100L72 108L69 98z','#7d6a54')+strands('M74 92l-2 10M84 90l0 14M100 94v14M116 90v14M126 92l2 10',1.1)}
+  if(l>6)s+=P('M72 158L99 163L96 192Q84 196 70 186z',m)+flip(()=>P('M72 158L99 163L96 192Q84 196 70 186z',m))+L('M71 172Q84 178 98 176M129 172Q116 178 102 176',1.2)
+    +P('M66 90Q80 98 100 96Q120 98 134 90L130 122Q127 142 100 150Q73 142 70 122z',m)+S0('M124 95L134 90L130 122Q127 142 104 149Q124 128 124 95z','#0d0504',.34)+L('M100 97V148M76 116Q88 124 98 115M124 116Q112 124 102 115M75 130Q100 146 125 130M70 98Q84 106 100 104Q116 106 130 98',1.3)+HL('M76 104Q78 118 84 128M108 106Q116 108 124 104')+[74,126].map(x=>C(x,126,1.5,K)).join('')+(g?skull(100,121,.72,'#efe0b0'):P('M100 106l6 9-6 12-6-12z',f.cape,'stroke-width="1.3"'));
+  if(l>1)s+=P('M71 147Q100 156 129 147V158Q100 168 71 158z',leather)+HL('M74 150Q88 154 94 154')+P('M91 149h18v14H91zM95 153v6h10v-6z',g?m:'#a57a2a','fill-rule="evenodd" stroke-width="1.4"')+P('M113 158h17l1 17q-9 7-19 0z',wood)+P('M112 158h19l-1 8q-8 4-17 0z','#5f3f26','stroke-width="1.3"')+C(121,167,1.6,'#a57a2a')+(l>8?skull(80,167,.6):'');
+  const sleeve=thin||f.bare||f.fur?sk:f.cloth, w1=thin?6:f.bare?19:16, w2=thin?5:f.bare?15:12;
+  const arm=(sx,E,h)=>{const at=t=>`${E[0]+(h[0]-E[0])*t} ${E[1]+(h[1]-E[1])*t}`;
+    return limb(`M${sx} 97L${E}`,w1,sleeve)+(thin?C(E[0],E[1],4.6,bone):'')+limb(`M${E}L${h}`,w2,sk)+(f.robe?limb(`M${E}L${at(.62)}`,w2+4,f.cloth):'')+(l>4?limb(`M${at(.3)}L${at(.72)}`,w2+3,l>6?m:leather)+(thin?'':L(`M${at(.34)}l1 1M${at(.68)}l1 1`,3)):'')};
+  s+=arm(73,el,hl)+arm(127,er,hr);
+  if(l>2)s+=`<g transform="translate(${hl}) rotate(${e===1?-12:e?-16:-7}) scale(1.16)">${f.weap(m,l)}</g>`;
+  const fist=([x,y])=>`<g transform="translate(${x} ${y})">${P('M-8-6Q-3-10 4-9Q9-7 9 0Q9 7 3 9Q-5 10-8 5Q-10 0-8-6z',sk)}${L('M-8-3Q-2-4 2-2M-9 1Q-3 0 2 2M-7 5Q-2 4 2 6M4-8Q7-2 3 4',1.2)}</g>`;
+  s+=fist(hl)+fist(hr);
+  if(l>4){const pa=()=>P('M47 122Q48 104 82 100L81 108Q60 110 50 128z',m)+P('M45 114Q44 96 84 92L83 101Q58 104 47 121z',m)+P('M46 106Q42 78 68 74Q86 77 87 95Q66 92 46 106z',m)+L('M54 96Q66 84 84 88',1.2)+HL('M52 94Q56 82 68 79')+C(56,99,1.5,K)+C(80,91,1.5,K)+(l>6?P('M56 82L46 58L68 76z',g?'#efe0b0':bone):'');s+=both(pa)}
+  if(l>8)s+=`<g transform="translate(${hr}) scale(1.28)">${P('M-24-28Q0-20 24-28Q28 14 0 36Q-28 14-24-28z',m)}${P('M-18-21Q0-15 18-21Q20 11 0 27Q-20 11-18-21z',f.cape)}${H('M4-18L18-21Q20 11 4 24z')}${[[-21,-23],[21,-23],[0,31],[-22,-4],[22,-4]].map(([x,y])=>C(x,y,1.2,K)).join('')}${P('M-11-7Q0-16 11-7Q0 2-11-7z','#e3c35c','stroke-width="1.6"')}${P('M0-12q3 5 0 10q-3-5 0-10z','#120a08','stroke-width="1"')}${P('M-12 5Q0 10 12 5Q9 17 0 18Q-9 17-12 5z','#2a0a08','stroke-width="1.4"')}${P('M-10 6l3 5 2-4 3 6 2-5 2 5 3-6 2 4 3-5Q0 10-10 6z',bone,'stroke-width=".9"')}</g>`;
+  /* Kopf */
+  const hs=.8*(f.hs||1);
+  s+=`<g transform="translate(100 75) rotate(${e===2?4:e?-4:0}) scale(${hs} ${hs*(f.sx||1)/(f.sy||1)}) translate(-100 -95)">`;
+  if(f.back)s=s+f.back();
+  if(f.back)s+=P('M91 84L90 104Q100 110 110 104L109 84z',thin?bone:sk,'stroke="none"')+S0('M91 88Q100 100 109 88L110 104H92z','#1a0806',.35);
+  if(f.ears)s+=f.ears();
+  s+=f.head?f.head(e):P(HEAD,sk)+H('M115 32Q124 38 123 50L122 67Q119 83 108 93Q104 95 101 95Q120 68 115 32z')+(e===2?S0(HEAD,'#c0200f',.26):'')+(f.mask?f.mask():'')+face(e,sk,f)+(f.over?f.over(e):'');
+  s+=f.hat(l,m);
+  if(e===2)s+=[[-1,58],[1,142]].map(([d,x])=>`<g fill="#f2ead8" stroke-width="1.8" transform="translate(${x} 34) scale(${d} 1)"><path d="M0 10Q2 0 12 2Q14-8 24-5Q34-8 34 3Q42 8 34 14Q30 21 22 16Q14 22 10 14Q4 16 0 10z"/></g>`).join('')+L('M52 12l-9-9M148 12l9-9M48 26l-12-2M152 26l12-2',3);
+  s+='</g></g>';
+  return `<svg class="f" viewBox="-28 -34 256 330" aria-hidden="true"><g stroke="${K}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">${s}</g></svg>`;
+};
+const fig=id=>F.find(f=>f.id===id);
+
+/* ---------- Zustand ---------- */
+const KEY='kerkerzaehler-v1', fresh=()=>({view:'setup',goal:10,ps:[],names:{},rolls:[],undo:[]});
+let S=fresh();
+const load=o=>{ if(o&&Array.isArray(o.ps)){S={...fresh(),...o};S.ps=S.ps.filter(p=>fig(p.id))} };
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const nameOf=id=>(S.names[id]||'').trim()||fig(id).n;
+const num=v=>v<0?'\u2212'+-v:''+v;
+
+/* ---------- Auswahl ---------- */
+const drawPick=()=>{
+  $('pick').innerHTML=F.map(f=>`<div class="hero" data-id="${f.id}" style="--c:${f.c}"><button aria-pressed="false"><b>${f.n}</b>${art(f,9,0)}<span class="ok"><svg viewBox="0 0 26 26" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 14l5 5 9-11"/></svg></span></button><input id="n-${f.id}" maxlength="18" autocomplete="off" enterkeyhint="done" aria-label="Name für ${f.n}" placeholder="Dein Name" value="${esc(S.names[f.id]||'')}"></div>`).join('');
+  syncPick();
+};
+const syncPick=()=>{
+  document.querySelectorAll('.hero').forEach(h=>{const on=S.ps.some(p=>p.id===h.dataset.id);
+    h.classList.toggle('on',on);h.querySelector('button').setAttribute('aria-pressed',on);h.querySelector('input').hidden=!on});
+  const n=S.ps.length;$('count').textContent=n?n+(n===1?' Figur':' Figuren')+' dabei':'Noch niemand dabei';
+  $('start').disabled=!n;
+  for(const g of[10,20])$('g'+g).setAttribute('aria-pressed',S.goal===g);
+};
+$('pick').onclick=e=>{const b=e.target.closest('button');if(!b)return;const h=b.parentNode,id=h.dataset.id,i=S.ps.findIndex(p=>p.id===id);
+  if(i<0)S.ps.push({id,l:1,b:0});else S.ps.splice(i,1);S.undo=[];syncPick();save()};
+$('pick').oninput=e=>{S.names[e.target.parentNode.dataset.id]=e.target.value;save()};
+$('pick').onkeydown=e=>{if(e.key==='Enter'&&e.target.matches('input'))e.target.blur()};
+$('g10').onclick=$('g20').onclick=e=>{S.goal=+e.currentTarget.dataset.goal;S.ps.forEach(p=>p.l=Math.min(p.l,S.goal));S.undo=[];syncPick();save()};
+$('start').onclick=()=>show('game');
+
+/* ---------- Spiel ---------- */
+const mi='<svg viewBox="0 0 24 24"><path d="M4 12h16"/></svg>',pl='<svg viewBox="0 0 24 24"><path d="M4 12h16M12 4v16"/></svg>';
+const drawBoard=()=>{
+  $('board').innerHTML=S.ps.map((p,i)=>{const f=fig(p.id),n=esc(nameOf(p.id));
+    const c=(k,t)=>`<div>${t}<div class="row"><button data-i="${i}" data-k="${k}" data-d="-1" aria-label="${t} minus, ${n}">${mi}</button><span class="num" data-v="${k}"></span><button data-i="${i}" data-k="${k}" data-d="1" aria-label="${t} plus, ${n}">${pl}</button></div></div>`;
+    return `<section class="p" style="--c:${f.c}"><h2>${n}</h2><header><div class="art"></div><div class="who"><span class="new"></span></div><div class="str">Stärke<span class="num" data-v="s"></span></div></header><div class="cnt">${c('l','Level')}${c('b','Boni')}</div><div class="track">${'<i></i>'.repeat(S.goal)}</div></section>`}).join('');
+  sync();
+};
+const mood={};
+/* Stimmung einer Figur: 1 jubelt, 2 ärgert sich; nur diese eine Figur reagiert */
+const react=(p,e,txt)=>{clearTimeout(mood[p.id]?.t);mood[p.id]={e,txt,t:setTimeout(()=>{delete mood[p.id];sync()},1900)};
+  const A=$('board').children[S.ps.indexOf(p)].querySelector('.art');A.classList.remove('joy','mad');void A.offsetWidth;A.classList.add(e===1?'joy':'mad')};
+const calm=()=>{for(const k in mood){clearTimeout(mood[k].t);delete mood[k]}fxStop()};
+const sync=()=>{
+  if(S.view==='game')S.ps.forEach((p,i)=>{const e=$('board').children[i],q=k=>e.querySelector(`[data-v=${k}]`);
+    const f=fig(p.id),j=mood[p.id],h=j?j.e:+(p.l>=S.goal),A=e.querySelector('.art'),key=p.l+'|'+h;
+    if(A.dataset.k!==key){A.innerHTML=art(f,p.l,h);A.dataset.k=key}
+    if(!j)A.classList.remove('joy','mad');e.querySelector('.new').textContent=j?j.txt:'';
+    q('l').textContent=p.l;q('b').textContent=num(p.b);
+    const s=q('s'),t=num(p.l+p.b);if(s.textContent!==t){if(s.textContent){s.classList.remove('pop');void s.offsetWidth;s.classList.add('pop')}s.textContent=t}
+    e.querySelector('[data-k=l][data-d="-1"]').disabled=p.l<=1;e.querySelector('[data-k=l][data-d="1"]').disabled=p.l>=S.goal;
+    e.querySelectorAll('.track i').forEach((x,j)=>x.classList.toggle('on',j<p.l))});
+  const w=S.ps.filter(p=>p.l>=S.goal).map(p=>nameOf(p.id));
+  $('win').hidden=!w.length;$('win').textContent=w.length?`${w.join(' und ')} ${w.length>1?'haben':'hat'} Level ${S.goal} erreicht. Sieg!`:'';
+  $('undo').disabled=!S.undo.length;
+};
+$('board').onclick=e=>{const b=e.target.closest('button');if(!b)return;const p=S.ps[b.dataset.i],k=b.dataset.k,o=p[k];
+  p[k]=k==='l'?Math.max(1,Math.min(S.goal,o+ +b.dataset.d)):Math.max(-99,Math.min(99,o+ +b.dataset.d));
+  if(p[k]!==o){S.undo.push([p.id,k,o]);S.undo=S.undo.slice(-50);
+    if(k==='l'){const f=fig(p.id);if(p.l>o){react(p,1,'Neu: '+gear(f,p.l));if(p.l>=S.goal)party(nameOf(p.id))}else{react(p,2,'Weg: '+gear(f,o));fxStop()}}}
+  sync();save()};
+$('undo').onclick=()=>{const u=S.undo.pop();if(u){calm();const p=S.ps.find(p=>p.id===u[0]);if(p)p[u[1]]=u[2]}sync();save()};
+
+/* ---------- Siegesspektakel ---------- */
+const cut=(x,y,r)=>`<ellipse cx="${x}" cy="${y}" rx="${r}" ry="${r*.8}" fill="#8e2a1c"/><circle cx="${x}" cy="${y}" r="${r*.4}" fill="${bone}"/>`;
+const PARTS=[
+ P('M38 30Q34 60 40 84L62 84Q66 58 62 32z','#73883f')+P('M36 34Q26 24 28 12Q34 6 37 18L40 6Q46 0 48 14L52 4Q59 2 58 16L64 10Q71 12 66 26Q66 36 60 40Q44 44 36 34z','#73883f')+cut(51,86,12)+L('M44 52q4 4 10 2M44 66q5 3 9 1',2),
+ P('M36 12Q32 40 36 60Q12 66 10 80Q12 88 30 86L66 84Q70 50 64 12z','#8a6a94')+P('M12 80l-7 5 9 4zM20 83l-5 7 10-1zM29 84l-3 7 10-3z',bone)+cut(50,13,14),
+ C(50,50,30,'#f0ead8')+C(42,46,14,'#b5452c')+C(40,45,7,K)+L('M78 58q12 6 10 20M74 66q8 10 2 22M62 70l-6 4M68 34l5-5',3),
+ P('M22 28Q12 18 22 12Q30 8 34 18Q44 14 44 24Q42 30 38 32L66 62Q74 56 82 64Q88 72 78 76Q78 88 68 86Q60 82 62 72L32 40Q24 40 22 28z',bone),
+ P('M30 84Q20 40 44 24Q64 10 74 26Q80 40 66 42Q58 40 62 32Q50 34 50 52Q50 70 56 84z','#4d8f73')+C(40,48,4,'#a9d1b8')+C(38,62,4.4,'#a9d1b8')+C(48,34,3.4,'#a9d1b8')+cut(43,85,14),
+ `<g transform="translate(50 52) scale(2.2)">${skull(0,0,1)}</g>`,
+ P('M20 78Q8 40 34 14Q38 44 78 58Q84 74 62 82z','#73883f')+L('M30 64Q24 46 32 32')+cut(68,72,9)
+].map(s=>{const im=new Image(),c=document.createElement('canvas');c.width=c.height=200;
+  im.onload=()=>c.getContext('2d').drawImage(im,0,0,200,200);
+  im.src='data:image/svg+xml,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="0 0 100 100"><g stroke="${K}" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round">${s}</g>${DEFS}</svg>`);return c});
+let raf=0,fxT=0;
+const fxStop=()=>{cancelAnimationFrame(raf);clearTimeout(fxT);$('fx').hidden=true};
+const party=name=>{
+  fxStop();const box=$('fx'),cv=$('sky'),x=cv.getContext('2d'),R=(a,b)=>a+Math.random()*(b-a),any=a=>a[Math.random()*a.length|0];
+  box.hidden=false;$('cheer').textContent=name+' gewinnt!';
+  const W=innerWidth,Q=innerHeight,D=Math.min(2,devicePixelRatio||1),cols=['#c9321f','#f3cf5a','#4d8f73','#6f5aa0','#fff3cf','#3f7fa8'];
+  cv.width=W*D;cv.height=Q*D;const G=Q*.75;let o=[];
+  for(let i=0;i<170;i++)o.push({k:0,t:R(0,4.5),x:R(0,W),y:-20,vx:R(-40,40),vy:R(130,260),a:R(0,6),va:R(-6,6),c:any(cols),z:R(7,13)});
+  for(let i=0;i<30;i++){const l=i%3;o.push({k:1,t:i*.17,x:l===0?-50:l===1?W+50:R(W*.2,W*.8),y:l===2?Q+50:R(Q*.45,Q*.9),vx:l===0?R(.3,.8)*W:l===1?-R(.3,.8)*W:R(-90,90),vy:-R(.75,1.05)*Q,a:R(0,6),va:R(-7,7),c:PARTS[i%PARTS.length],z:R(64,112)})}
+  for(let i=0;i<11;i++)o.push({k:2,t:.1+i*.48,x:R(W*.12,W*.88),y:Q+20,vx:R(-30,30),vy:-Q*R(.75,.95),top:Q*R(.12,.42),c:any(cols)});
+  let T=0,last=0;
+  const step=dt=>{T+=dt;const add=[];o=o.filter(p=>{if(T<p.t)return true;p.x+=p.vx*dt;p.y+=p.vy*dt;if(p.a!=null)p.a+=p.va*dt;
+      if(p.k===0){p.x+=Math.sin(T*3+p.z)*.6;return p.y<Q+30}
+      if(p.k===1){p.vy+=G*dt;return p.y<Q+90||p.vy<0}
+      if(p.k===2){if(Math.random()<dt*50)add.push({k:3,t:0,x:p.x,y:p.y+16,vx:R(-20,20),vy:R(40,110),life:.45,m:.45,c:'#f3cf5a',z:3});
+        if(p.y<p.top){for(let i=0;i<46;i++){const a=i/46*6.283,v=R(110,250);add.push({k:3,t:0,x:p.x,y:p.y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,life:1.2,m:1.2,c:i%3?p.c:'#fff3cf',z:R(2.5,5)})}return false}return true}
+      p.vy+=150*dt;p.life-=dt;return p.life>0});o.push(...add)};
+  const draw=()=>{x.setTransform(D,0,0,D,0,0);x.clearRect(0,0,W,Q);for(const p of o){if(T<p.t)continue;x.save();x.translate(p.x,p.y);
+      if(p.k===0){x.rotate(p.a);x.scale(1,Math.cos(p.a*2));x.fillStyle=p.c;x.fillRect(-p.z/2,-p.z/3,p.z,p.z*.66)}
+      else if(p.k===1){x.rotate(p.a);x.drawImage(p.c,-p.z/2,-p.z/2,p.z,p.z)}
+      else if(p.k===2){x.rotate(Math.atan2(p.vx,-p.vy));x.lineWidth=2.5;x.strokeStyle=K;x.fillStyle=p.c;x.beginPath();x.moveTo(-6,14);x.lineTo(-6,-8);x.lineTo(0,-20);x.lineTo(6,-8);x.lineTo(6,14);x.closePath();x.fill();x.stroke();x.beginPath();x.moveTo(0,14);x.lineTo(0,38);x.stroke()}
+      else{x.globalAlpha=p.life/p.m;x.fillStyle=p.c;x.beginPath();x.arc(0,0,p.z,0,7);x.fill()}x.restore()}};
+  if(matchMedia('(prefers-reduced-motion:reduce)').matches){for(let i=0;i<80;i++)step(.03);draw();fxT=setTimeout(fxStop,4000);return}
+  const loop=n=>{const dt=Math.min(.04,(n-(last||n))/1000);last=n;step(dt);draw();if(T<9&&o.length)raf=requestAnimationFrame(loop);else fxStop()};
+  raf=requestAnimationFrame(loop);
+};
+
+/* ---------- Würfel ---------- */
+const pips={1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]};
+const die=n=>{$('die').innerHTML=`<rect x="5" y="7" width="62" height="62" rx="12" fill="#120906"/><rect x="5" y="3" width="62" height="62" rx="12" fill="${n<4?'#c22a1a':'#f3e6c6'}" stroke="${n<4?'#000':K}" stroke-width="3"/>`+pips[n].map(i=>`<circle cx="${19+i%3*17}" cy="${17+(i/3|0)*17}" r="6.5" fill="${n<4?'#000':'#a92a1c'}"/>`).join('')};
+const w6=()=>{const a=new Uint8Array(1);do crypto.getRandomValues(a);while(a[0]>251);return a[0]%6+1};
+const showRoll=()=>{const r=S.rolls;die(r[0]||6);$('res').textContent=r.length?'Gewürfelt: '+r[0]:'Würfeln';
+  $('last').textContent=r.length>1?'Davor: '+r.slice(1).join(', '):r.length?'Nochmal antippen':'Zum Werfen antippen'};
+let busy=0;
+$('roll').onclick=()=>{if(busy)return;busy=1;const n=w6(),d=$('die');S.rolls=[n,...S.rolls].slice(0,6);save();
+  d.classList.remove('tumble');void d.getBoundingClientRect();d.classList.add('tumble');$('res').textContent='Rollt …';
+  const t=setInterval(()=>die(w6()),90);setTimeout(()=>{clearInterval(t);busy=0;showRoll()},600)};
+
+/* ---------- Menü und Ansicht ---------- */
+const show=v=>{calm();S.view=v==='game'&&S.ps.length?'game':'setup';const g=S.view==='game';
+  $('setup').hidden=$('setupFoot').hidden=g;$('game').hidden=$('gameFoot').hidden=!g;
+  g?(drawBoard(),showRoll()):drawPick();$('start').textContent=S.ps.some(p=>p.l>1||p.b)?'Weiterspielen':'Tür eintreten';scrollTo(0,0);save()};
+$('menu').onclick=()=>$('dlg').showModal();
+$('mClose').onclick=()=>$('dlg').close();
+$('mPick').onclick=()=>{$('dlg').close();show('setup')};
+$('mReset').onclick=()=>{S.ps.forEach(p=>{p.l=1;p.b=0});S.undo=[];S.rolls=[];$('dlg').close();show('game')};
+$('mNew').onclick=()=>{S=fresh();$('dlg').close();show('setup')};
+
+const boot=d=>{try{load(JSON.parse(localStorage.getItem(KEY)))}catch(e){}load(d);show(S.view)};
+const hot=window.claude?.hot;hot?.snapshot?.(()=>S);
+hot?.ready?hot.ready(boot):boot(hot?.data);
+}
+</script>
+</body>
+</html>
